@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tracking Delivery Order - JAKA </title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div id="app">
+        <header class="page-header">
+            <h1>🚚 Tracking Delivery Order</h1>
+            <nav class="breadcrumb">
+                <a href="dashboard.html">← Kembali ke Menu Utama</a>
+            </nav>
+        </header>
+
+        <div class="container">
+            <!-- Add New DO Form -->
+            <section class="add-form-section">
+                <button @click="toggleAddForm" class="btn btn-success">
+                    {{ showAddForm ? '❌ Tutup Form' : '➕ Tambah Delivery Order Baru' }}
+                </button>
+
+                <div v-show="showAddForm" class="form-container">
+                    <h3>Formulir Delivery Order Baru</h3>
+                    <form @submit.prevent="tambahDeliveryOrder">
+                        <div class="form-grid">
+                            <div class="form-group">
+                                <label>Nomor DO:</label>
+                                <input type="text" :value="nomorDOBaru" readonly class="readonly-input">
+                                <small>Nomor DO akan digenerate otomatis</small>
+                            </div>
+
+                            <div class="form-group">
+                                <label>NIM: <span class="required">*</span></label>
+                                <input type="text" v-model="formData.nim" required pattern="[0-9]{9}" maxlength="9">
+                                <small>Masukkan 9 digit angka</small>
+                                <span v-if="errors.nim" class="error">{{ errors.nim }}</span>
+                            </div>
+
+                            <div class="form-group">
+                                <label>Nama Mahasiswa: <span class="required">*</span></label>
+                                <input type="text" v-model="formData.nama" required>
+                                <span v-if="errors.nama" class="error">{{ errors.nama }}</span>
+                            </div>
+
+                            <div class="form-group">
+                                <label>Ekspedisi: <span class="required">*</span></label>
+                                <select v-model="formData.ekspedisi" required>
+                                    <option value="">-- Pilih Ekspedisi --</option>
+                                    <option v-for="exp in pengirimanList" :key="exp.kode" :value="exp.kode">
+                                        {{ exp.nama }}
+                                    </option>
+                                </select>
+                            </div>
+
+                            <div class="form-group">
+                                <label>Paket Bahan Ajar: <span class="required">*</span></label>
+                                <select v-model="formData.paket" required>
+                                    <option value="">-- Pilih Paket --</option>
+                                    <option v-for="p in paket" :key="p.kode" :value="p.kode">
+                                        {{ p.kode }} - {{ p.nama }}
+                                    </option>
+                                </select>
+                            </div>
+
+                            <!-- Detail Paket (muncul setelah pilih paket) -->
+                            <div v-if="selectedPaketDetail" class="form-group full-width">
+                                <div class="paket-detail">
+                                    <h4>📦 Detail Paket</h4>
+                                    <p><strong>Nama Paket:</strong> {{ selectedPaketDetail.nama }}</p>
+                                    <p><strong>Isi Paket:</strong></p>
+                                    <ul>
+                                        <li v-for="isi in selectedPaketDetail.isi" :key="isi">{{ isi }}</li>
+                                    </ul>
+                                    <p><strong>Total Harga:</strong> {{ formatRupiah(selectedPaketDetail.harga) }}</p>
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label>Tanggal Kirim: <span class="required">*</span></label>
+                                <input type="date" v-model="formData.tanggalKirim" required>
+                            </div>
+
+                            <div class="form-group">
+                                <label>Total Harga:</label>
+                                <input type="text" :value="formatRupiah(totalHargaPaket)" readonly class="readonly-input">
+                                <small>Harga otomatis dari paket yang dipilih</small>
+                            </div>
+                        </div>
+
+                        <div class="form-actions">
+                            <button type="submit" class="btn btn-primary">💾 Simpan Delivery Order</button>
+                            <button type="button" @click="resetForm" class="btn btn-secondary">🔄 Reset Form</button>
+                        </div>
+                    </form>
+                </div>
+            </section>
+
+            <!-- Tracking List -->
+            <section class="tracking-section">
+                <h2>Daftar Delivery Order</h2>
+
+                <div v-if="Object.keys(tracking).length === 0" class="no-data">
+                    <p>📭 Belum ada data delivery order.</p>
+                </div>
+
+                <div v-else class="tracking-list">
+                    <div v-for="(data, nomorDO) in tracking" :key="nomorDO" class="tracking-card">
+                        <div class="tracking-header">
+                            <h3>📦 {{ nomorDO }}</h3>
+                            <span :class="'status-badge-large status-' + getStatusClass(data.status)">
+                                {{ data.status }}
+                            </span>
+                        </div>
+
+                        <div class="tracking-info">
+                            <div class="info-row">
+                                <span class="label">NIM:</span>
+                                <span class="value">{{ data.nim }}</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="label">Nama:</span>
+                                <span class="value">{{ data.nama }}</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="label">Ekspedisi:</span>
+                                <span class="value">{{ data.ekspedisi }}</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="label">Paket:</span>
+                                <span class="value">{{ data.paket }}</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="label">Tanggal Kirim:</span>
+                                <span class="value">{{ formatTanggal(data.tanggalKirim) }}</span>
+                            </div>
+                            <div class="info-row">
+                                <span class="label">Total:</span>
+                                <span class="value"><strong>{{ formatRupiah(data.total) }}</strong></span>
+                            </div>
+                        </div>
+
+                        <!-- Timeline Perjalanan -->
+                        <div v-if="data.perjalanan && data.perjalanan.length > 0" class="timeline">
+                            <h4>📍 Riwayat Perjalanan</h4>
+                            <div class="timeline-list">
+                                <div v-for="(journey, idx) in data.perjalanan" :key="idx" class="timeline-item">
+                                    <div class="timeline-dot"></div>
+                                    <div class="timeline-content">
+                                        <span class="timeline-time">{{ journey.waktu }}</span>
+                                        <p class="timeline-desc">{{ journey.keterangan }}</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="tracking-actions">
+                            <button @click="viewDetail(nomorDO)" class="btn-small btn-primary">👁️ Detail</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Detail Modal -->
+            <div v-if="showDetailModal" class="modal-overlay" @click.self="closeDetailModal">
+                <div class="modal-content modal-large">
+                    <h3>🔍 Detail Delivery Order</h3>
+                    
+                    <div v-if="detailData" class="detail-content">
+                        <div class="detail-section">
+                            <h4>Informasi Pengiriman</h4>
+                            <table class="detail-table">
+                                <tr>
+                                    <td><strong>Nomor DO:</strong></td>
+                                    <td>{{ detailNomorDO }}</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Status:</strong></td>
+                                    <td>
+                                        <span :class="'status-badge status-' + getStatusClass(detailData.status)">
+                                            {{ detailData.status }}
+                                        </span>
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td><strong>NIM:</strong></td>
+                                    <td>{{ detailData.nim }}</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Nama Mahasiswa:</strong></td>
+                                    <td>{{ detailData.nama }}</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Ekspedisi:</strong></td>
+                                    <td>{{ detailData.ekspedisi }}</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Paket:</strong></td>
+                                    <td>{{ detailData.paket }}</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Tanggal Kirim:</strong></td>
+                                    <td>{{ formatTanggal(detailData.tanggalKirim) }}</td>
+                                </tr>
+                                <tr>
+                                    <td><strong>Total Harga:</strong></td>
+                                    <td><strong>{{ formatRupiah(detailData.total) }}</strong></td>
+                                </tr>
+                            </table>
+                        </div>
+
+                        <div v-if="detailData.perjalanan && detailData.perjalanan.length > 0" class="detail-section">
+                            <h4>Riwayat Perjalanan</h4>
+                            <div class="timeline">
+                                <div class="timeline-list">
+                                    <div v-for="(journey, idx) in detailData.perjalanan" :key="idx" class="timeline-item">
+                                        <div class="timeline-dot"></div>
+                                        <div class="timeline-content">
+                                            <span class="timeline-time">{{ journey.waktu }}</span>
+                                            <p class="timeline-desc">{{ journey.keterangan }}</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-actions">
+                        <button @click="closeDetailModal" class="btn btn-secondary">❌ Tutup</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.js"></script>
+    <script src="js/tracking-app.js"></script>
+</body>
+</html>
